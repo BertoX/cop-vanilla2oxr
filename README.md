@@ -37,11 +37,8 @@ sudo dnf install lzo
 
 ## Installation
 
-Pas d'installation requise. Clonez et lancez directement :
-
 ```bash
 git clone https://github.com/BertoX/cop-vanilla2oxr.git
-cd cop-vanilla2oxr
 ```
 
 ---
