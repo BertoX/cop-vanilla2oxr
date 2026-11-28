@@ -154,11 +154,11 @@ La découverte clé : deux sections entières (`KnownContacts`, `Encyclopedia`) 
 
 ## Auteurs
 
-- **bert** · [Can'l](https://canl.nc) — reverse-engineering, tests, validation jeu
+- **bert** — reverse-engineering, tests, validation jeu
 - **[Claude Code](https://claude.com/code)** (Anthropic) — analyse des sources C++, développement du convertisseur, débogage binaire
 
 ---
 
 ## Licence
 
-MIT © 2026 [Can'l](https://canl.nc) — voir [LICENSE](LICENSE)
+MIT — voir [LICENSE](LICENSE)
