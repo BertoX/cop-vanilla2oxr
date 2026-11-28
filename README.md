@@ -46,6 +46,7 @@ git clone https://github.com/BertoX/cop-vanilla2oxr.git
 ## Utilisation
 
 ```bash
+cd cop-vanilla2oxr
 python3 scop_vanilla_to_oxr.py <sauvegarde_vanilla.scop> <sortie_oxr.scop>
 ```
 
