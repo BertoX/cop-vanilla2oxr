@@ -2,8 +2,7 @@
 
 **Ressuscitez vos sauvegardes STALKER: Call of Pripyat dans OpenXRay — toutes vos missions intactes.**
 
-Le moteur OpenXRay utilise un format de sauvegarde légèrement différent du jeu vanilla (v6 → v7).
-Ce convertisseur analyse les deux formats en profondeur et reconstruit chaque section du registre avec précision, sans rien perdre.
+Le moteur [OpenXRay](https://github.com/OpenXRay/xray-16) utilise un format de sauvegarde différent du jeu vanilla (v6 → v7). Ce convertisseur permet de reprendre une sauvegarde du jeu original dans le moteur open source.
 
 ---
 
