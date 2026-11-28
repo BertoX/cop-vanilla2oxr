@@ -143,7 +143,7 @@ La découverte clé : deux sections entières (`KnownContacts`, `Encyclopedia`) 
 
 ## Testé sur
 
-- STALKER: Call of Pripyat (Steam, Proton, Linux)
+- STALKER: Call of Pripyat (Steam, Proton, Linux) — version GOG non testée
 - OpenXRay dev branch (commit e973013, 2026)
 - Sauvegarde avec 21 quêtes actives — missions principales et secondaires restaurées intégralement
 
