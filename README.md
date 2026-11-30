@@ -18,6 +18,8 @@ Le moteur [OpenXRay](https://github.com/OpenXRay/xray-16) utilise un format de s
 
 ## Prérequis
 
+### Convertisseur Python
+
 - Python 3.6+
 - `liblzo2` (bibliothèque de compression LZO)
 
@@ -31,6 +33,27 @@ sudo apt install liblzo2-2
 # Fedora / RHEL
 sudo dnf install lzo
 ```
+
+### Patch moteur OpenXRay (obligatoire)
+
+Le convertisseur seul ne suffit pas : **OpenXRay doit être patché** avant de compiler.
+Un fichier `.patch` prêt à l'emploi est fourni dans [`engine-patch/`](engine-patch/).
+
+```bash
+cd /chemin/vers/xray-16
+patch -p1 < /chemin/vers/cop-vanilla2oxr/engine-patch/preserve-base_slot_id.patch
+# ou :
+git apply /chemin/vers/cop-vanilla2oxr/engine-patch/preserve-base_slot_id.patch
+```
+
+Recompilez ensuite OpenXRay normalement. Le patch est compatible **Linux · Windows · macOS**,
+architectures **x64 et ARM64**.
+
+> **Pourquoi ?** Le champ `base_slot_id` du bitfield `SInvItemPlace` est toujours zéro dans les
+> sauvegardes vanilla (vanilla ne l'utilisait pas). Sans ce patch, OpenXRay ne peut pas retrouver
+> le slot naturel de chaque item et place les armes dans le mauvais emplacement.
+> Le patch est sans effet sur les sauvegardes OXR natives.
+> Voir [`engine-patch/README.md`](engine-patch/README.md) pour le détail technique.
 
 ---
 
@@ -84,6 +107,8 @@ OpenXRay (v7) a introduit plusieurs changements de format de registre par rappor
 | `CKnownContactsRegistry` | **absente** | map vide (`u32 = 0`) | Insérée |
 | `CEncyclopediaRegistry` | **absente** | map vide (`u32 = 0`) | Insérée |
 | `CGameTaskRegistry` | voir ci-dessous | voir ci-dessous | Reécrite |
+| `CInventoryItem` cdata | `u16(place) + u8(EXTRA) + f32(cond) + u8(phys)` | `u8(enable_state) + u16(place) + f32(cond) + u8(phys)` | EXTRA→enable_state |
+| `CEatableItem` cdata | pas de `remaining_uses` | `+ u8(remaining_uses)` | Ajout `0x01` |
 | Toutes les autres sections | — | **compatibles** | Copiées |
 
 ### Détail du format CGameTask

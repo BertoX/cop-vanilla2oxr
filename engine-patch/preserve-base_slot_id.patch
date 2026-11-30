@@ -1,0 +1,14 @@
+diff --git a/src/xrGame/inventory_item.cpp b/src/xrGame/inventory_item.cpp
+index b78552a55..dcc99ed9c 100644
+--- a/src/xrGame/inventory_item.cpp
++++ b/src/xrGame/inventory_item.cpp
+@@ -751,7 +751,9 @@ void CInventoryItem::net_Export(NET_Packet& P)
+ 
+ void CInventoryItem::load(IReader& packet)
+ {
++    u16 saved_base_slot = m_ItemCurrPlace.base_slot_id;
+     m_ItemCurrPlace.value = packet.r_u16();
++    m_ItemCurrPlace.base_slot_id = saved_base_slot;
+     m_fCondition = packet.r_float();
+ 
+     //--	load_data( m_upgrades, packet );
