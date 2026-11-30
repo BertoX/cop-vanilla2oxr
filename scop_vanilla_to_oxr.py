@@ -12,14 +12,23 @@ Confirmed format differences (from OXR source, commit 0c38a21b9 vs current):
   CKnownContactsRegistry : absent in v6 → u32(0) empty in v7
   CEncyclopediaRegistry  : absent in v6 → u32(0) empty in v7
   CGameTaskRegistry      : format changed (see below)
+  CInventoryItem cdata   : vanilla has extra u8 at byte[2]; OXR adds enable_state u8 at byte[0]
+                           Vanilla:  u16(place) + u8(EXTRA) + f32(cond) + u8(phys)          [8B]
+                           OXR:      u8(enable_state) + u16(place) + f32(cond) + u8(phys)   [8B]
+                           Fix: replace byte[2] EXTRA with enable_state=2 (stNotDefitnite) at [0]
+  CEatableItem cdata     : OXR's CEatableItem::load() reads an extra u8 (remaining_uses)
+                           that vanilla never saved. Affects medkits, bandages, anti-rads, food.
+                           Vanilla: 8B (no remaining_uses); OXR expects 9B
+                           Fix: append remaining_uses=0x01 for all eatable item sections
   Everything else        : COMPATIBLE (copied verbatim)
 
-Vanilla CGameTask::save_task():
+Vanilla CGameTask::save_task() (confirmed by byte analysis):
   m_ID(str) → state(u32) → type(u32) → recv(u64) → fin(u64)
-  → ttc(u64) → tfin(u64) → title(str) → desc(str)
-  → 4×vec<str> → icon_tex(str)
-  → map_hint(str) → map_loc(str) → map_obj_id(u16) → priority(u32)
-  SGameTaskKey::save() prepends: task_id(str) [same as m_ID]
+  → ttc(u64) → tfin(u64) → [6 unknown bytes, discarded] → title(str) → desc(str)
+  → [2 unknown bytes, discarded] → 4×vec<str> → icon_rect(16B zeros) → icon_tex(str)
+  → def_location_enabled(u8) → map_hint(str) → map_loc(str)
+  → map_obj_id(u16) → priority(u32)
+  SGameTaskKey::save() writes no extra data (key == m_ID in map)
   g_active_task_id: 1 string after outer map
 
 OXR CGameTask::save():
@@ -28,7 +37,7 @@ OXR CGameTask::save():
     → idx(u16=0) → title(str) → desc(str)
     → article_id(str='') → article_key(str='')
     → 4×vec<str> → icon_rect(16B zeros) → icon_tex(str)
-    → def_location_enabled(bool=0) → map_hint(str) → map_loc(str) → map_obj_id(u16)
+    → def_location_enabled(u8) → map_hint(str) → map_loc(str) → map_obj_id(u16)
   → sub_count(u32=0)
   SGameTaskKey::save() just calls save_data(game_task)  [no extra task_id]
   g_active_task_id[eTaskTypeCount=3]: 3 strings after outer map
@@ -232,23 +241,23 @@ def parse_vanilla_gametask(r: Reader):
         ic     = r.r_u32()
         tasks  = []
         for _ in range(ic):
-            task = {
-                'm_id':       r.r_str(),
-                'state':      r.r_u32(),
-                'typ':        r.r_u32(),
-                'recv':       r.r_u64(),
-                'fin':        r.r_u64(),
-                'ttc':        r.r_u64(),
-                'tfin':       r.r_u64(),
-                'title':      r.r_str(),
-                'desc':       r.r_str(),
-                'vecs':       [r.r_vec_str() for _ in range(4)],
-                'icon_tex':   r.r_str(),
-                'map_hint':   r.r_str(),
-                'map_loc':    r.r_str(),
-                'map_obj_id': r.r_u16(),
-                'priority':   r.r_u32(),
-            }
+            task = {'m_id': r.r_str(), 'state': r.r_u32(), 'typ': r.r_u32()}
+            task['recv']  = r.r_u64()
+            task['fin']   = r.r_u64()
+            task['ttc']   = r.r_u64()
+            task['tfin']  = r.r_u64()
+            r.r_bytes(6)                              # vanilla-only: discard
+            task['title'] = r.r_str()
+            task['desc']  = r.r_str()
+            r.r_bytes(2)                              # vanilla-only: discard
+            task['vecs']       = [r.r_vec_str() for _ in range(4)]
+            r.r_bytes(16)                             # icon_rect (16B zeros)
+            task['icon_tex']   = r.r_str()
+            task['def_loc']    = r.r_u8()             # def_location_enabled
+            task['map_hint']   = r.r_str()
+            task['map_loc']    = r.r_str()
+            task['map_obj_id'] = r.r_u16()
+            task['priority']   = r.r_u32()
             tasks.append(task)
         outer_map.append((npc_id, tasks))
     # vanilla: 1 global active task id string
@@ -323,9 +332,9 @@ def write_oxr_task(t: dict) -> bytes:
     b += w_str('')             # m_article_key (new in OXR)
     for v in t['vecs']:
         b += w_vec_str(v)
-    b += b'\x00' * 16          # m_icon_rect Frect (new in OXR, zeros = empty)
+    b += b'\x00' * 16          # m_icon_rect Frect (zeros = empty)
     b += w_str(t['icon_tex'])
-    b += w_u8(0)               # m_def_location_enabled = False (new in OXR)
+    b += w_u8(t['def_loc'])    # m_def_location_enabled
     b += w_str(t['map_hint'])
     b += w_str(t['map_loc'])
     b += w_u16(t['map_obj_id'])
@@ -353,6 +362,180 @@ def build_oxr_gametask(outer_map: list, active_task_id: str) -> bytes:
     return b
 
 
+# ── Objects chunk fix ─────────────────────────────────────────────────────────
+
+_M_SPAWN_VERSION = 0x0001  # s_flags bit: version field present in spawn packet
+
+# Items whose OXR class inherits from CEatableItemObject (CMedkit, CAntirad, CFoodItem, CBottleItem).
+# OXR's CEatableItem::load() reads an extra u8 (m_iRemainingUses) that vanilla did NOT save.
+# Fix: append remaining_uses=1 (fully charged) to their converted cdata.
+_EATABLE_SECTIONS = frozenset({
+    'medkit', 'medkit_army', 'medkit_scientic',          # CMedkit
+    'bandage',                                            # bandage
+    'antirad', 'antirad_weak',                            # CAntirad
+    'vodka', 'vodka_quality', 'kolbasa', 'bread',         # CFoodItem / CBottleItem
+    'conserva', 'energy_drink', 'mutant_wine', 'mutant_meat', 'dry_food',
+    'drug_antidot', 'drug_booster', 'drug_coagulant',     # drugs/stimulants
+    'drug_radioprotector', 'drug_psi_booster', 'drug_itacid',
+})
+
+
+def _fix_spawn_cdata(spawn_data: bytes) -> bytes:
+    """
+    Convert vanilla inventory item client_data to OXR format.
+
+    Vanilla CInventoryItem::save() writes: u16(place) + u8(EXTRA) + f32(cond) + u8(phys) + ...
+    OXR     CInventoryItemObject::load():  u8(enable_state) + u16(place) + f32(cond) + u8(phys) + ...
+      (OXR calls CPhysicItem::load=CPhysicsShellHolder::load first, reads u8 enable_state)
+
+    For CEatableItemObject (medkits, food, antirad), OXR also reads u8(remaining_uses) after phys.
+    Vanilla did not save remaining_uses → append 0x01 (full charge) for eatable items.
+
+    Transformation:
+      All items:    bytes([2]) + place_bytes + cdata[3:]  (replace EXTRA with enable_state)
+      Eatable only: + bytes([1])                          (append remaining_uses=1)
+
+    Only modifies objects where:
+    - s_name != "actor"  (actor has a completely different client_data layout)
+    - ID_Parent != 0xFFFF  (item is attached to something, i.e. in inventory)
+    - client_data_size >= 8  (has at least the full 8-byte vanilla item format)
+    """
+    p = 0
+
+    # msg_type u16
+    p += 2
+
+    # s_name stringZ
+    end = spawn_data.index(b'\x00', p)
+    s_name = spawn_data[p:end].decode('latin-1')
+    p = end + 1
+
+    if s_name == 'actor':
+        return spawn_data
+
+    # name_replace stringZ
+    end = spawn_data.index(b'\x00', p)
+    p = end + 1
+
+    # gameid u8, s_RP u8, pos vec3 (12 B), ang vec3 (12 B)
+    p += 2 + 12 + 12
+
+    # RespawnTime u16, ID u16
+    p += 4
+
+    # ID_Parent u16
+    id_parent = struct.unpack_from('<H', spawn_data, p)[0]; p += 2
+
+    # Only fix items that are attached (in-inventory or in-container)
+    if id_parent == 0xFFFF:
+        return spawn_data
+
+    # ID_Phantom u16, s_flags u16
+    p += 2
+    s_flags = struct.unpack_from('<H', spawn_data, p)[0]; p += 2
+
+    if not (s_flags & _M_SPAWN_VERSION):
+        return spawn_data
+
+    m_wVersion = struct.unpack_from('<H', spawn_data, p)[0]; p += 2
+
+    if m_wVersion == 0:
+        return spawn_data
+
+    # game_type if version > 120
+    if m_wVersion > 120:
+        p += 2
+
+    # script_version if version > 69
+    if m_wVersion > 69:
+        p += 2
+
+    # client_data present only if version > 70
+    if m_wVersion <= 70:
+        return spawn_data
+
+    p_cdata_sz = p
+    if m_wVersion > 93:
+        cdata_sz = struct.unpack_from('<H', spawn_data, p)[0]
+        cdata_sz_len = 2
+    else:
+        cdata_sz = spawn_data[p]
+        cdata_sz_len = 1
+    p += cdata_sz_len
+    p_cdata = p
+
+    if cdata_sz < 8:
+        return spawn_data
+
+    # Replace vanilla byte[2] (EXTRA u8) with enable_state=stNotDefitnite(2) at byte[0]
+    cdata = spawn_data[p_cdata:p_cdata + cdata_sz]
+
+    # Vanilla place u16 is at cdata[0:2]
+    # OXR format: byte[0]=enable_state, bytes[1:3]=place u16, bytes[3:7]=cond, byte[7]=phys
+    # Vanilla CoP stored both artefacts AND equipment (helmets, outfits) with type=eItemPlaceBelt (2).
+    # OXR separates these: artefacts go to belt, equipment goes to named slots.
+    # Solution: clear the place (set to eItemPlaceUndefined=0) for all belt items so OXR
+    # auto-places each item based on its config (artefacts→belt, helmets→slot, etc.)
+    place_val = struct.unpack_from('<H', cdata, 0)[0]
+    place_type = place_val & 0xF  # bits 0-3
+    if place_type == 2:  # eItemPlaceBelt
+        place_bytes = b'\x00\x00'  # eItemPlaceUndefined → OXR auto-places
+    else:
+        place_bytes = cdata[:2]
+
+    new_cdata = bytes([2]) + place_bytes + cdata[3:]  # prepend enable_state, remove EXTRA
+
+    # Eatable items: OXR reads an extra u8 (remaining_uses) that vanilla never saved.
+    # Append 1 (fully charged) so OXR doesn't read garbage from the next object's bytes.
+    is_eatable = s_name in _EATABLE_SECTIONS or s_name.startswith('drug_')
+    if is_eatable and cdata_sz == 8:
+        new_cdata += b'\x01'
+
+    new_cdata_sz = len(new_cdata)
+
+    result = bytearray()
+    result += spawn_data[:p_cdata_sz]
+    if m_wVersion > 93:
+        result += struct.pack('<H', new_cdata_sz)
+    else:
+        result += struct.pack('<B', new_cdata_sz)
+    result += new_cdata
+    result += spawn_data[p_cdata + cdata_sz:]
+    return bytes(result)
+
+
+def fix_objects_chunk(chunk_data: bytes) -> bytes:
+    """
+    Process objects chunk (0x0002): convert vanilla CInventoryItem client_data to OXR format.
+    For each in-inventory object (ID_Parent != 0xFFFF, not actor), replace vanilla's
+    EXTRA u8 at byte[2] with OXR's enable_state at byte[0].
+    """
+    p = 0
+    out = bytearray()
+
+    count = struct.unpack_from('<I', chunk_data, p)[0]; p += 4
+    out += struct.pack('<I', count)
+
+    fixed = 0
+    for _ in range(count):
+        spawn_sz = struct.unpack_from('<H', chunk_data, p)[0]; p += 2
+        spawn_data = chunk_data[p:p + spawn_sz]; p += spawn_sz
+        upd_sz = struct.unpack_from('<H', chunk_data, p)[0]; p += 2
+        upd_data = chunk_data[p:p + upd_sz]; p += upd_sz
+
+        new_spawn = _fix_spawn_cdata(spawn_data)
+        if new_spawn != spawn_data:
+            fixed += 1
+
+        out += struct.pack('<H', len(new_spawn))
+        out += new_spawn
+        out += struct.pack('<H', upd_sz)
+        out += upd_data
+
+    print(f"  {count} objects, {fixed} inventory items fixed (enable_state prepended)")
+    return bytes(out)
+
+
 # ── Top-level chunk conversion ────────────────────────────────────────────────
 
 def convert_save(in_path: str, out_path: str):
@@ -376,6 +559,12 @@ def convert_save(in_path: str, out_path: str):
             # ALIFE_CHUNK_DATA: contains u32 ALIFE_VERSION → set to 7
             new_body = struct.pack('<I', 7)
             print(f"Chunk 0x0000 (ALIFE_VERSION): {struct.unpack_from('<I', chunk_data)[0] if chunk_data else 'empty'} → 7")
+
+        elif cid == 0x0002:
+            # OBJECT_CHUNK_DATA: fix CInventoryItem client_data format
+            print(f"Chunk 0x0002 (Objects): {csz} bytes → fixing inventory item cdata...")
+            new_body = fix_objects_chunk(chunk_data)
+            print(f"  Objects: {csz} bytes → {len(new_body)} bytes ({len(new_body)-csz:+d})")
 
         elif cid == 0x0009:
             # REGISTRY_CHUNK_DATA: full conversion
