@@ -23,13 +23,17 @@ Confirmed format differences (from OXR source, commit 0c38a21b9 vs current):
   Everything else        : COMPATIBLE (copied verbatim)
 
 Vanilla CGameTask::save_task() (confirmed by byte analysis):
-  m_ID(str) → state(u32) → type(u32) → recv(u64) → fin(u64)
+  m_ID(str) → priority(u32) → type(u32) → recv(u64) → fin(u64)
   → ttc(u64) → tfin(u64) → [6 unknown bytes, discarded] → title(str) → desc(str)
   → [2 unknown bytes, discarded] → 4×vec<str> → icon_rect(16B zeros) → icon_tex(str)
   → def_location_enabled(u8) → map_hint(str) → map_loc(str)
-  → map_obj_id(u16) → priority(u32)
+  → map_obj_id(u16) → state(u32)
   SGameTaskKey::save() writes no extra data (key == m_ID in map)
   g_active_task_id: 1 string after outer map
+  NOTE: vanilla eTaskState is likely InProgress=0, Fail=1, Completed=2,
+  vs OXR which is Fail=0, InProgress=1, Completed=2. Only Completed(2)
+  maps identically; active/in-progress tasks from vanilla will appear as
+  Fail(0) in OXR unless remapped manually after conversion.
 
 OXR CGameTask::save():
   m_ID(str) → priority(u32) → SGameTaskObjective::save():
@@ -241,7 +245,7 @@ def parse_vanilla_gametask(r: Reader):
         ic     = r.r_u32()
         tasks  = []
         for _ in range(ic):
-            task = {'m_id': r.r_str(), 'state': r.r_u32(), 'typ': r.r_u32()}
+            task = {'m_id': r.r_str(), 'priority': r.r_u32(), 'typ': r.r_u32()}  # vanilla: priority first
             task['recv']  = r.r_u64()
             task['fin']   = r.r_u64()
             task['ttc']   = r.r_u64()
@@ -257,7 +261,7 @@ def parse_vanilla_gametask(r: Reader):
             task['map_hint']   = r.r_str()
             task['map_loc']    = r.r_str()
             task['map_obj_id'] = r.r_u16()
-            task['priority']   = r.r_u32()
+            task['state']      = r.r_u32()   # vanilla: state last
             tasks.append(task)
         outer_map.append((npc_id, tasks))
     # vanilla: 1 global active task id string
