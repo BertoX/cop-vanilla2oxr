@@ -30,10 +30,10 @@ Vanilla CGameTask::save_task() (confirmed by byte analysis):
   → map_obj_id(u16) → state(u32)
   SGameTaskKey::save() writes no extra data (key == m_ID in map)
   g_active_task_id: 1 string after outer map
-  NOTE: vanilla eTaskState is likely InProgress=0, Fail=1, Completed=2,
+  NOTE: vanilla eTaskState is InProgress=0, Fail=1, Completed=2,
   vs OXR which is Fail=0, InProgress=1, Completed=2. Only Completed(2)
-  maps identically; active/in-progress tasks from vanilla will appear as
-  Fail(0) in OXR unless remapped manually after conversion.
+  maps identically. write_oxr_task() remaps 0↔1 so active vanilla tasks
+  arrive as InProgress (not Fail) in OXR.
 
 OXR CGameTask::save():
   m_ID(str) → priority(u32) → SGameTaskObjective::save():
@@ -321,9 +321,12 @@ def write_oxr_task(t: dict) -> bytes:
       + article_id('') + article_key('') + 4×vec<str>
       + icon_rect(16B) + icon_tex + def_loc_enabled(bool) + hint + loc + obj_id(u16)
     """
+    # Remap eTaskState: vanilla InProgress=0,Fail=1,Completed=2 → OXR Fail=0,InProgress=1,Completed=2
+    vanilla_to_oxr_state = {0: 1, 1: 0, 2: 2}
+    oxr_state = vanilla_to_oxr_state.get(t['state'], t['state'])
     b  = w_str(t['m_id'])
     b += w_u32(t['priority'])
-    b += w_u32(t['state'])
+    b += w_u32(oxr_state)
     b += w_u32(t['typ'])
     b += w_u64(t['recv'])
     b += w_u64(t['fin'])
