@@ -40,7 +40,7 @@ sudo dnf install lzo
 
 The converter alone is not enough: **OpenXRay must be patched** before compiling.
 
-> **Note:** there is an [alpha branch](https://github.com/BertoX/cop-vanilla2oxr/tree/no-engine-patch) that does not require patching or recompiling OpenXRay — it computes slot data directly from the game's `configs.db`. Currently under testing.
+> **Note:** there is an [alpha branch](https://github.com/BertoX/cop-vanilla2oxr/tree/no-engine-patch) that does not require patching or recompiling OpenXRay — it computes slot data directly from the game's `configs.db`. **Needs testing.**
 A ready-to-use `.patch` file is provided in [`engine-patch/`](engine-patch/).
 
 ```bash
