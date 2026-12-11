@@ -109,10 +109,11 @@ The `.scop` format is an LZO1X-compressed binary containing nested X-Ray chunks.
 
 ```
 m_ID(str)
-state(u32) · type(u32) · 4×timestamp(u64)
+priority(u32)   ← 2nd position
+type(u32) · 4×timestamp(u64)
 title(str) · desc(str) · 4×vec<str>
 icon_tex(str) · map_hint(str) · map_loc(str) · map_obj_id(u16)
-priority(u32)   ← last position
+state(u32)      ← last position  (InProgress=0, Fail=1, Completed=2)
 ─────────────────────────────────────────
 1 × g_active_task_id string (after the map)
 ```
@@ -124,14 +125,15 @@ priority(u32)   ← last position
 
 ```
 m_ID(str)
-priority(u32)          ← moved to 2nd position
-state(u32) · type(u32) · 4×timestamp(u64)
-idx(u16=0)             [new]
+priority(u32)                ← same 2nd position
+state(u32)                   ← moved before type  (Fail=0, InProgress=1, Completed=2)
+type(u32) · 4×timestamp(u64)
+idx(u16=0)                   [new]
 title(str) · desc(str)
-article_id(str='')     [new]
-article_key(str='')    [new]
+article_id(str='')           [new]
+article_key(str='')          [new]
 4×vec<str>
-icon_rect(Frect=16B)   [new]
+icon_rect(Frect=16B)         [new]
 icon_tex(str)
 def_location_enabled(bool=0) [new]
 map_hint(str) · map_loc(str) · map_obj_id(u16)
@@ -139,6 +141,9 @@ sub_objectives_count(u32=0)  [new]
 ─────────────────────────────────────────
 3 × g_active_task_id[eTaskTypeCount] strings (after the map)
 ```
+
+> **eTaskState enum changed:** vanilla `InProgress=0` becomes OXR `Fail=0` if not remapped.
+> The converter remaps 0→1 (InProgress) and 1→0 (Fail); Completed=2 is identical in both.
 
 </details>
 
