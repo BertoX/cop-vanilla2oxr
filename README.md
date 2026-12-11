@@ -16,6 +16,10 @@ The [OpenXRay](https://github.com/OpenXRay/xray-16) engine uses a different save
 
 ---
 
+> **Alpha — no engine patch required:** the [`no-engine-patch`](https://github.com/BertoX/cop-vanilla2oxr/tree/no-engine-patch) branch computes the correct slot data directly from the game's `configs.db`, eliminating the need for the engine patch below. It is under testing; use `main` for production until validated.
+
+---
+
 ## Requirements
 
 ### Python converter
