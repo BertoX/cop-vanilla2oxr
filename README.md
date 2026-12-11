@@ -1,25 +1,13 @@
 # CoP vanilla → OpenXRay save converter
 
-**🇫🇷 Ressuscitez vos sauvegardes STALKER: Call of Pripyat dans OpenXRay — toutes vos missions intactes.**
-
-**🇬🇧 Bring your STALKER: Call of Pripyat saves back to life in OpenXRay — all your quests intact.**
-
-Le moteur [OpenXRay](https://github.com/OpenXRay/xray-16) utilise un format de sauvegarde différent du jeu vanilla (v6 → v7). Ce convertisseur permet de reprendre une sauvegarde du jeu original dans le moteur open source.
+**Bring your STALKER: Call of Pripyat saves back to life in OpenXRay — all your quests intact.**
 
 The [OpenXRay](https://github.com/OpenXRay/xray-16) engine uses a different save format from the vanilla game (v6 → v7). This converter lets you resume a vanilla save in the open-source engine.
 
 ---
 
-## 🇫🇷 Fonctionnalités · 🇬🇧 Features
+## Features
 
-🇫🇷
-- Conversion complète du format `.scop` vanilla (Steam/GOG) vers OpenXRay
-- Préserve **tout** : inventaire, relations, contacts, lieux, **quêtes principales et secondaires**
-- Zéro dépendances Python tierces — uniquement `liblzo2` système
-- Rapide : une sauvegarde de 700 Ko se convertit en moins d'une seconde
-- Vérifié sur une vraie partie avec 21 quêtes actives (story + side quests)
-
-🇬🇧
 - Full conversion of the `.scop` vanilla format (Steam/GOG) to OpenXRay
 - Preserves **everything**: inventory, relations, contacts, map locations, **main and side quests**
 - Zero third-party Python dependencies — only system `liblzo2`
@@ -28,9 +16,9 @@ The [OpenXRay](https://github.com/OpenXRay/xray-16) engine uses a different save
 
 ---
 
-## 🇫🇷 Prérequis · 🇬🇧 Requirements
+## Requirements
 
-### 🇫🇷 Convertisseur Python · 🇬🇧 Python converter
+### Python converter
 
 - Python 3.6+
 - `liblzo2`
@@ -46,12 +34,9 @@ sudo apt install liblzo2-2
 sudo dnf install lzo
 ```
 
-### 🇫🇷 Patch moteur OpenXRay (obligatoire) · 🇬🇧 OpenXRay engine patch (required)
+### OpenXRay engine patch (required)
 
-🇫🇷 Le convertisseur seul ne suffit pas : **OpenXRay doit être patché** avant de compiler.
-Un fichier `.patch` prêt à l'emploi est fourni dans [`engine-patch/`](engine-patch/).
-
-🇬🇧 The converter alone is not enough: **OpenXRay must be patched** before compiling.
+The converter alone is not enough: **OpenXRay must be patched** before compiling.
 A ready-to-use `.patch` file is provided in [`engine-patch/`](engine-patch/).
 
 ```bash
@@ -61,20 +46,14 @@ patch -p1 < /path/to/cop-vanilla2oxr/engine-patch/preserve-base_slot_id.patch
 git apply /path/to/cop-vanilla2oxr/engine-patch/preserve-base_slot_id.patch
 ```
 
-🇫🇷 Recompilez ensuite OpenXRay normalement. Le patch est compatible **Linux · Windows · macOS**, architectures **x64 et ARM64**.
+Then recompile OpenXRay normally. The patch is compatible with **Linux · Windows · macOS**, architectures **x64 and ARM64**.
 
-🇬🇧 Then recompile OpenXRay normally. The patch is compatible with **Linux · Windows · macOS**, architectures **x64 and ARM64**.
-
-> 🇫🇷 **Pourquoi ?** Le champ `base_slot_id` du bitfield `SInvItemPlace` est toujours zéro dans les sauvegardes vanilla. Sans ce patch, OpenXRay ne peut pas retrouver le slot naturel de chaque item et place les armes dans le mauvais emplacement. Le patch est sans effet sur les sauvegardes OXR natives.
->
-> 🇬🇧 **Why?** The `base_slot_id` field of the `SInvItemPlace` bitfield is always zero in vanilla saves. Without this patch, OpenXRay cannot find the natural slot for each item and places weapons in the wrong slot. The patch has no effect on native OXR saves.
->
-> 🇫🇷 Voir [`engine-patch/README.md`](engine-patch/README.md) pour le détail technique.
-> 🇬🇧 See [`engine-patch/README.md`](engine-patch/README.md) for technical details.
+> **Why?** The `base_slot_id` field of the `SInvItemPlace` bitfield is always zero in vanilla saves. Without this patch, OpenXRay cannot find the natural slot for each item and places weapons in the wrong slot. The patch has no effect on native OXR saves.
+> See [`engine-patch/README.md`](engine-patch/README.md) for technical details.
 
 ---
 
-## 🇫🇷 Installation · 🇬🇧 Installation
+## Installation
 
 ```bash
 git clone https://github.com/BertoX/cop-vanilla2oxr.git
@@ -82,24 +61,20 @@ git clone https://github.com/BertoX/cop-vanilla2oxr.git
 
 ---
 
-## 🇫🇷 Utilisation · 🇬🇧 Usage
+## Usage
 
 ```bash
 cd cop-vanilla2oxr
 python3 scop_vanilla_to_oxr.py <vanilla_save.scop> <output_oxr.scop>
 ```
 
-🇫🇷 Copiez ensuite le fichier de sortie dans le dossier `savedgames/` de votre installation OpenXRay et chargez-le depuis le menu principal.
-
-🇬🇧 Then copy the output file to the `savedgames/` folder of your OpenXRay installation and load it from the main menu.
+Then copy the output file to the `savedgames/` folder of your OpenXRay installation and load it from the main menu.
 
 ---
 
-## 🇫🇷 Où trouver vos sauvegardes vanilla · 🇬🇧 Where to find your vanilla saves
+## Where to find your vanilla saves
 
-🇫🇷 Avec Steam + Proton (Linux) :
-
-🇬🇧 With Steam + Proton (Linux):
+With Steam + Proton (Linux):
 
 ```
 ~/.local/share/Steam/steamapps/compatdata/<appid>/pfx/drive_c/users/steamuser/
@@ -108,24 +83,22 @@ python3 scop_vanilla_to_oxr.py <vanilla_save.scop> <output_oxr.scop>
 
 ---
 
-## 🇫🇷 Ce que fait le convertisseur · 🇬🇧 What the converter does
+## What the converter does
 
-🇫🇷 Le format `.scop` est un binaire compressé LZO1X contenant des chunks X-Ray imbriqués. OpenXRay (v7) a introduit plusieurs changements de format par rapport au moteur vanilla (v6) :
+The `.scop` format is an LZO1X-compressed binary containing nested X-Ray chunks. OpenXRay (v7) introduced several format changes compared to the vanilla engine (v6):
 
-🇬🇧 The `.scop` format is an LZO1X-compressed binary containing nested X-Ray chunks. OpenXRay (v7) introduced several format changes compared to the vanilla engine (v6):
+| Section | Vanilla v6 | OpenXRay v7 | Action |
+|---|---|---|---|
+| `ALIFE_CHUNK_DATA` (0x0000) | version=6, size=0 (engine bug) | version=7, size=4 | Fixed |
+| `CInfoPortionRegistry` | `string` per item | `string + u64 receive_time` | +8 bytes per item |
+| `CKnownContactsRegistry` | **absent** | empty map (`u32 = 0`) | Inserted |
+| `CEncyclopediaRegistry` | **absent** | empty map (`u32 = 0`) | Inserted |
+| `CGameTaskRegistry` | see below | see below | Rewritten |
+| `CInventoryItem` cdata | `u16(place) + u8(EXTRA) + f32(cond) + u8(phys)` | `u8(enable_state) + u16(place) + f32(cond) + u8(phys)` | EXTRA→enable_state |
+| `CEatableItem` cdata | no `remaining_uses` | `+ u8(remaining_uses)` | Add `0x01` |
+| All other sections | — | **compatible** | Copied |
 
-| Section | Vanilla v6 | OpenXRay v7 | 🇫🇷 Action | 🇬🇧 Action |
-|---|---|---|---|---|
-| `ALIFE_CHUNK_DATA` (0x0000) | version=6, size=0 (engine bug) | version=7, size=4 | Corrigé | Fixed |
-| `CInfoPortionRegistry` | `string` per item | `string + u64 receive_time` | +8 octets par item | +8 bytes per item |
-| `CKnownContactsRegistry` | **absent** | empty map (`u32 = 0`) | Insérée | Inserted |
-| `CEncyclopediaRegistry` | **absent** | empty map (`u32 = 0`) | Insérée | Inserted |
-| `CGameTaskRegistry` | see below | see below | Réécrite | Rewritten |
-| `CInventoryItem` cdata | `u16(place) + u8(EXTRA) + f32(cond) + u8(phys)` | `u8(enable_state) + u16(place) + f32(cond) + u8(phys)` | EXTRA→enable_state | EXTRA→enable_state |
-| `CEatableItem` cdata | no `remaining_uses` | `+ u8(remaining_uses)` | Ajout `0x01` | Add `0x01` |
-| 🇫🇷 Toutes les autres sections · 🇬🇧 All other sections | — | **compatible** | Copiées | Copied |
-
-### 🇫🇷 Détail du format CGameTask · 🇬🇧 CGameTask format detail
+### CGameTask format detail
 
 <details>
 <summary>Vanilla (v6)</summary>
@@ -136,6 +109,8 @@ state(u32) · type(u32) · 4×timestamp(u64)
 title(str) · desc(str) · 4×vec<str>
 icon_tex(str) · map_hint(str) · map_loc(str) · map_obj_id(u16)
 priority(u32)   ← last position
+─────────────────────────────────────────
+1 × g_active_task_id string (after the map)
 ```
 
 </details>
@@ -145,7 +120,7 @@ priority(u32)   ← last position
 
 ```
 m_ID(str)
-priority(u32)   ← moved to 2nd position
+priority(u32)          ← moved to 2nd position
 state(u32) · type(u32) · 4×timestamp(u64)
 idx(u16=0)             [new]
 title(str) · desc(str)
@@ -157,24 +132,16 @@ icon_tex(str)
 def_location_enabled(bool=0) [new]
 map_hint(str) · map_loc(str) · map_obj_id(u16)
 sub_objectives_count(u32=0)  [new]
+─────────────────────────────────────────
+3 × g_active_task_id[eTaskTypeCount] strings (after the map)
 ```
 
 </details>
 
 ---
 
-## 🇫🇷 Comment ça a été développé · 🇬🇧 How it was developed
+## How it was developed
 
-🇫🇷
-1. **Analyse du format `.scop`** — décompression LZO1X, parsing des chunks X-Ray imbriqués
-2. **Lecture des sources OpenXRay** — `InfoPortion.cpp`, `GameTask.cpp`, `alife_registry_container.cpp`, `GameTaskDefs.h`
-3. **Simulation Python de la séquence de chargement** OXR pour localiser chaque décalage de format
-4. **Identification de 5 différences de format** entre v6 et v7, chacune testée sur une vraie partie
-5. **Vérification finale** : la sortie du convertisseur est identique bit-à-bit à la sauvegarde validée
-
-La découverte clé : deux sections entières (`KnownContacts`, `Encyclopedia`) n'existent pas en vanilla mais sont attendues par OXR, provoquant un décalage en cascade de tout le registre.
-
-🇬🇧
 1. **`.scop` format analysis** — LZO1X decompression, nested X-Ray chunk parsing
 2. **OpenXRay source reading** — `InfoPortion.cpp`, `GameTask.cpp`, `alife_registry_container.cpp`, `GameTaskDefs.h`
 3. **Python simulation of the OXR load sequence** to locate every format offset
@@ -185,22 +152,21 @@ Key discovery: two entire sections (`KnownContacts`, `Encyclopedia`) do not exis
 
 ---
 
-## 🇫🇷 Testé sur · 🇬🇧 Tested on
+## Tested on
 
 - STALKER: Call of Pripyat — GOG version (Windows), running under Wine/Proton on Linux
 - OpenXRay dev branch (commit e973013, 2026)
-- 🇫🇷 Sauvegarde avec 21 quêtes actives — missions principales et secondaires restaurées intégralement
-- 🇬🇧 Save with 21 active quests — main and side missions fully restored
+- Save with 21 active quests — main and side missions fully restored
 
 ---
 
-## 🇫🇷 Auteurs · 🇬🇧 Authors
+## Authors
 
-- **bert** — 🇫🇷 reverse-engineering, tests, validation jeu · 🇬🇧 reverse-engineering, testing, in-game validation
-- **[Claude Code](https://claude.com/code)** (Anthropic) — 🇫🇷 analyse des sources C++, développement du convertisseur, débogage binaire · 🇬🇧 C++ source analysis, converter development, binary debugging
+- **bert** — reverse-engineering, testing, in-game validation
+- **[Claude Code](https://claude.com/code)** (Anthropic) — C++ source analysis, converter development, binary debugging
 
 ---
 
-## Licence · License
+## License
 
 MIT — [LICENSE](LICENSE)
