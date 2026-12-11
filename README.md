@@ -16,8 +16,6 @@ The [OpenXRay](https://github.com/OpenXRay/xray-16) engine uses a different save
 
 ---
 
-> **Alpha — no engine patch required:** the [`no-engine-patch`](https://github.com/BertoX/cop-vanilla2oxr/tree/no-engine-patch) branch computes the correct slot data directly from the game's `configs.db`, eliminating the need for the engine patch below. It is under testing; use `main` for production until validated.
-
 ---
 
 ## Requirements
@@ -39,6 +37,8 @@ sudo dnf install lzo
 ```
 
 ### OpenXRay engine patch (required)
+
+> **Note — alpha without engine patch:** the [`no-engine-patch`](https://github.com/BertoX/cop-vanilla2oxr/tree/no-engine-patch) branch computes slot data directly from the game's `configs.db` and skips this step entirely. Currently under testing.
 
 The converter alone is not enough: **OpenXRay must be patched** before compiling.
 A ready-to-use `.patch` file is provided in [`engine-patch/`](engine-patch/).
