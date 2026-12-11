@@ -3,7 +3,11 @@
 STALKER: Call of Pripyat — save converter: vanilla v6 → OpenXRay v7
 
 Usage:
-    python3 scop_vanilla_to_oxr.py <input.scop> <output.scop>
+    python3 scop_vanilla_to_oxr.py <input.scop> <output.scop> [game_root_dir]
+
+  game_root_dir  Optional path to the STALKER:CoP installation directory.
+                 Used to find resources/configs.db for the base_slot_id table.
+                 Auto-detected from the input save path when omitted.
 
 Confirmed format differences (from OXR source, commit 0c38a21b9 vs current):
 
@@ -17,7 +21,7 @@ Confirmed format differences (from OXR source, commit 0c38a21b9 vs current):
                            OXR:      u8(enable_state) + u16(place) + f32(cond) + u8(phys)   [8B]
                            Fix 1: replace byte[2] EXTRA with enable_state=2 (stNotDefitnite) at [0]
                            Fix 2: SInvItemPlace.base_slot_id (bits 10-15 of the u16) is always 0
-                                  in vanilla. Computed from section name via _SECTION_BASE_SLOT table
+                                  in vanilla. Computed at runtime from configs.db (see _build_slot_table)
                                   so OXR can equip items to the right slot without an engine patch.
   CEatableItem cdata     : OXR's CEatableItem::load() reads an extra u8 (remaining_uses)
                            that vanilla never saved. Affects medkits, bandages, anti-rads, food.
@@ -50,7 +54,7 @@ OXR CGameTask::save():
   g_active_task_id[eTaskTypeCount=3]: 3 strings after outer map
 """
 
-import ctypes, struct, sys
+import ctypes, re, struct, sys
 from pathlib import Path
 
 
@@ -386,79 +390,55 @@ _M_SPAWN_VERSION = 0x0001  # s_flags bit: version field present in spawn packet
 # patch, it misplaces weapons.  Here we compute the correct value from the
 # item's section name so the engine patch becomes unnecessary.
 #
-# Slot values (CoP configs, "slot" property):
-#   -1 / absent → 0  (not equippable: ammo, food, artefacts, …)
-#    1           → pistols / handguns   (secondary weapon)
-#    2           → rifles / shotguns    (primary weapon)
-#    3           → knife
-#    4           → binoculars
-#    6           → detectors
-#    7           → outfits / armour
-#    8           → helmets
-#
+# _SECTION_BASE_SLOT is populated at startup from configs.db (see _build_slot_table).
 # Unknown sections fall back to 0 (safe: same as vanilla behaviour).
 
-_SECTION_BASE_SLOT: dict[str, int] = {
-    # ── Pistols – slot 1 ──────────────────────────────────────────────────
-    'wpn_pm': 1, 'wpn_pb': 1, 'wpn_fort': 1, 'wpn_hpsa': 1,
-    'wpn_colt1911': 1, 'wpn_beretta': 1, 'wpn_sig220': 1, 'wpn_walther': 1,
-    'wpn_usp': 1,
-    # Nimble / unique variants
-    'wpn_pm_actor': 1,
-    'wpn_sig220_nimble': 1, 'wpn_usp_nimble': 1,
-    'wpn_desert_eagle_nimble': 1,
+_SECTION_BASE_SLOT: dict[str, int] = {}
 
-    # ── Rifles / SMGs / Shotguns – slot 2 ────────────────────────────────
-    'wpn_ak74': 2, 'wpn_ak74u': 2, 'wpn_l85': 2, 'wpn_mp5': 2,
-    'wpn_groza': 2, 'wpn_fn2000': 2, 'wpn_g36': 2, 'wpn_sig550': 2,
-    'wpn_svd': 2, 'wpn_svu': 2, 'wpn_vintorez': 2,
-    'wpn_bm16': 2, 'wpn_toz34': 2,
-    'wpn_wincheaster1300': 2, 'wpn_spas12': 2,
-    'wpn_pkm': 2,
-    'wpn_gauss': 2, 'pri_a17_gauss_rifle': 2,
-    'wpn_protecta': 2,
-    # Nimble / unique / quest variants
-    'wpn_ak74u_snag': 2,
-    'wpn_groza_nimble': 2, 'wpn_groza_specops': 2,
-    'wpn_mp5_nimble': 2,
-    'wpn_sig550_luckygun': 2,
-    'wpn_pkm_zulus': 2,
-    'wpn_desert_eagle': 2,          # DE is sometimes classed as rifle slot
-    'wpn_svd_nimble': 2, 'wpn_svu_nimble': 2,
-    'wpn_vintorez_nimble': 2,
-    'wpn_spas12_nimble': 2,
-    'wpn_wincheaster1300_trapper': 2,
-    'wpn_g36_nimble': 2, 'wpn_fn2000_nimble': 2,
-    'wpn_protecta_nimble': 2,
-    'wpn_gauss_aes': 2,
-    'wpn_fort_snag': 2,             # Snag's Fort (kept as rifle slot in configs)
 
-    # ── Knife – slot 3 ───────────────────────────────────────────────────
-    'wpn_knife': 3,
+def _build_slot_table(configs_db: Path) -> dict[str, int]:
+    """
+    Parse configs.db and return {section_name: slot} for all equippable sections.
 
-    # ── Binoculars – slot 4 ──────────────────────────────────────────────
-    'wpn_binoc': 4,
+    Follows LTX single-inheritance (:parent) to resolve transitive slot values.
+    Returns an empty dict if configs_db does not exist.
+    """
+    if not configs_db.is_file():
+        return {}
 
-    # ── Detectors – slot 6 ───────────────────────────────────────────────
-    'detector_simple': 6, 'detector_advanced': 6,
-    'detector_elite': 6, 'detector_scientific': 6,
+    data = configs_db.read_bytes()
+    # configs.db is a binary archive; extract printable text runs and join them.
+    text = b'\n'.join(re.findall(rb'[ -~\t\r\n]{6,}', data)).decode('latin-1', errors='replace')
 
-    # ── Outfits / armour – slot 7 ────────────────────────────────────────
-    'outfit_stalker_m1': 7, 'outfit_stalker_m2': 7,
-    'outfit_bandit_m1': 7, 'outfit_bandit_m2': 7,
-    'outfit_military_m1': 7, 'outfit_military_m2': 7,
-    'outfit_freedom_m1': 7, 'outfit_freedom_m2': 7,
-    'outfit_duty_m1': 7, 'outfit_duty_m2': 7,
-    'outfit_exo': 7, 'outfit_seva': 7,
-    'outfit_scientist': 7, 'scientific_outfit': 7,
-    'outfit_tracker': 7, 'outfit_novice': 7,
-    'outfit_soldier': 7, 'outfit_merc': 7,
+    section_hdr = re.compile(r'^\s*\[([a-zA-Z0-9_]+)\](?::([a-zA-Z0-9_,\s]+))?', re.MULTILINE)
+    slot_line   = re.compile(r'^\s*slot\s*=\s*(-?\d+)', re.MULTILINE)
 
-    # ── Helmets – slot 8 ─────────────────────────────────────────────────
-    'helm_respirator': 8, 'helm_hardhat': 8,
-    'helm_combat': 8, 'helm_tactic': 8,
-    'helm_protective': 8, 'helm_hardhat_snag': 8,
-}
+    sections: dict[str, dict] = {}
+    positions = [(m.start(), m.group(1), m.group(2)) for m in section_hdr.finditer(text)]
+    for i, (pos, name, parents_raw) in enumerate(positions):
+        end = positions[i + 1][0] if i + 1 < len(positions) else pos + 3000
+        m   = slot_line.search(text[pos:end])
+        sections[name] = {
+            'slot':    int(m.group(1)) if m else None,
+            'parents': [p.strip() for p in parents_raw.split(',')] if parents_raw else [],
+        }
+
+    def _resolve(name: str, seen: set | None = None) -> int | None:
+        if seen is None:
+            seen = set()
+        if name in seen or name not in sections:
+            return None
+        seen.add(name)
+        s = sections[name]
+        if s['slot'] is not None:
+            return s['slot']
+        for p in s['parents']:
+            v = _resolve(p, seen)
+            if v is not None:
+                return v
+        return None
+
+    return {n: v for n in sections if (v := _resolve(n)) and v > 0}
 
 # Items whose OXR class inherits from CEatableItemObject (CMedkit, CAntirad, CFoodItem, CBottleItem).
 # OXR's CEatableItem::load() reads an extra u8 (m_iRemainingUses) that vanilla did NOT save.
@@ -706,8 +686,24 @@ def convert_save(in_path: str, out_path: str):
 # ── Entry point ───────────────────────────────────────────────────────────────
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         print(__doc__)
-        print(f"\nUsage: {sys.argv[0]} <input_vanilla.scop> <output_oxr.scop>")
+        print(f"\nUsage: {sys.argv[0]} <input_vanilla.scop> <output_oxr.scop> [game_root_dir]")
         sys.exit(1)
+
+    input_path = Path(sys.argv[1])
+
+    if len(sys.argv) == 4:
+        configs_db = Path(sys.argv[3]) / 'resources' / 'configs.db'
+    else:
+        # Auto-detect: saves live in <game>/_appdata_/savedgames/
+        configs_db = input_path.parent.parent.parent / 'resources' / 'configs.db'
+
+    slot_table = _build_slot_table(configs_db)
+    if slot_table:
+        _SECTION_BASE_SLOT.update(slot_table)
+        print(f"Slot table loaded from {configs_db}: {len(slot_table)} sections")
+    else:
+        print(f"configs.db not found at {configs_db}, base_slot_id will use slot_id fallback")
+
     convert_save(sys.argv[1], sys.argv[2])
