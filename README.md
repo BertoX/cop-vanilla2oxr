@@ -34,22 +34,13 @@ sudo apt install liblzo2-2
 sudo dnf install lzo
 ```
 
-### OpenXRay engine patch (required)
+### OpenXRay engine patch
 
-The converter alone is not enough: **OpenXRay must be patched** before compiling.
-A ready-to-use `.patch` file is provided in [`engine-patch/`](engine-patch/).
+**No engine patch required on this branch.**
 
-```bash
-cd /path/to/xray-16
-patch -p1 < /path/to/cop-vanilla2oxr/engine-patch/preserve-base_slot_id.patch
-# or:
-git apply /path/to/cop-vanilla2oxr/engine-patch/preserve-base_slot_id.patch
-```
+The converter computes the correct `base_slot_id` value (bits 10–15 of `SInvItemPlace`) from each item's section name, so OpenXRay receives a fully valid bitfield and places weapons in the right slot without any engine modification.
 
-Then recompile OpenXRay normally. The patch is compatible with **Linux · Windows · macOS**, architectures **x64 and ARM64**.
-
-> **Why?** The `base_slot_id` field of the `SInvItemPlace` bitfield is always zero in vanilla saves. Without this patch, OpenXRay cannot find the natural slot for each item and places weapons in the wrong slot. The patch has no effect on native OXR saves.
-> See [`engine-patch/README.md`](engine-patch/README.md) for technical details.
+The [`engine-patch/`](engine-patch/) directory is kept for reference but is not needed when using this branch.
 
 ---
 

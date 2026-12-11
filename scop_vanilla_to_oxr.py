@@ -15,7 +15,10 @@ Confirmed format differences (from OXR source, commit 0c38a21b9 vs current):
   CInventoryItem cdata   : vanilla has extra u8 at byte[2]; OXR adds enable_state u8 at byte[0]
                            Vanilla:  u16(place) + u8(EXTRA) + f32(cond) + u8(phys)          [8B]
                            OXR:      u8(enable_state) + u16(place) + f32(cond) + u8(phys)   [8B]
-                           Fix: replace byte[2] EXTRA with enable_state=2 (stNotDefitnite) at [0]
+                           Fix 1: replace byte[2] EXTRA with enable_state=2 (stNotDefitnite) at [0]
+                           Fix 2: SInvItemPlace.base_slot_id (bits 10-15 of the u16) is always 0
+                                  in vanilla. Computed from section name via _SECTION_BASE_SLOT table
+                                  so OXR can equip items to the right slot without an engine patch.
   CEatableItem cdata     : OXR's CEatableItem::load() reads an extra u8 (remaining_uses)
                            that vanilla never saved. Affects medkits, bandages, anti-rads, food.
                            Vanilla: 8B (no remaining_uses); OXR expects 9B
@@ -373,6 +376,90 @@ def build_oxr_gametask(outer_map: list, active_task_id: str) -> bytes:
 
 _M_SPAWN_VERSION = 0x0001  # s_flags bit: version field present in spawn packet
 
+# SInvItemPlace bitfield (OXR, inventory_space.h):
+#   bits  0-3  : type         (0=undefined, 1=slot, 2=belt, 3=ruck)
+#   bits  4-9  : slot_id      (current slot)
+#   bits 10-15 : base_slot_id (item's natural home slot, from its config)
+#
+# Vanilla saves always wrote base_slot_id=0.  OXR uses base_slot_id to know
+# which slot to offer when the player equips the item.  Without the engine
+# patch, it misplaces weapons.  Here we compute the correct value from the
+# item's section name so the engine patch becomes unnecessary.
+#
+# Slot values (CoP configs, "slot" property):
+#   -1 / absent → 0  (not equippable: ammo, food, artefacts, …)
+#    1           → pistols / handguns   (secondary weapon)
+#    2           → rifles / shotguns    (primary weapon)
+#    3           → knife
+#    4           → binoculars
+#    6           → detectors
+#    7           → outfits / armour
+#    8           → helmets
+#
+# Unknown sections fall back to 0 (safe: same as vanilla behaviour).
+
+_SECTION_BASE_SLOT: dict[str, int] = {
+    # ── Pistols – slot 1 ──────────────────────────────────────────────────
+    'wpn_pm': 1, 'wpn_pb': 1, 'wpn_fort': 1, 'wpn_hpsa': 1,
+    'wpn_colt1911': 1, 'wpn_beretta': 1, 'wpn_sig220': 1, 'wpn_walther': 1,
+    'wpn_usp': 1,
+    # Nimble / unique variants
+    'wpn_pm_actor': 1,
+    'wpn_sig220_nimble': 1, 'wpn_usp_nimble': 1,
+    'wpn_desert_eagle_nimble': 1,
+
+    # ── Rifles / SMGs / Shotguns – slot 2 ────────────────────────────────
+    'wpn_ak74': 2, 'wpn_ak74u': 2, 'wpn_l85': 2, 'wpn_mp5': 2,
+    'wpn_groza': 2, 'wpn_fn2000': 2, 'wpn_g36': 2, 'wpn_sig550': 2,
+    'wpn_svd': 2, 'wpn_svu': 2, 'wpn_vintorez': 2,
+    'wpn_bm16': 2, 'wpn_toz34': 2,
+    'wpn_wincheaster1300': 2, 'wpn_spas12': 2,
+    'wpn_pkm': 2,
+    'wpn_gauss': 2, 'pri_a17_gauss_rifle': 2,
+    'wpn_protecta': 2,
+    # Nimble / unique / quest variants
+    'wpn_ak74u_snag': 2,
+    'wpn_groza_nimble': 2, 'wpn_groza_specops': 2,
+    'wpn_mp5_nimble': 2,
+    'wpn_sig550_luckygun': 2,
+    'wpn_pkm_zulus': 2,
+    'wpn_desert_eagle': 2,          # DE is sometimes classed as rifle slot
+    'wpn_svd_nimble': 2, 'wpn_svu_nimble': 2,
+    'wpn_vintorez_nimble': 2,
+    'wpn_spas12_nimble': 2,
+    'wpn_wincheaster1300_trapper': 2,
+    'wpn_g36_nimble': 2, 'wpn_fn2000_nimble': 2,
+    'wpn_protecta_nimble': 2,
+    'wpn_gauss_aes': 2,
+    'wpn_fort_snag': 2,             # Snag's Fort (kept as rifle slot in configs)
+
+    # ── Knife – slot 3 ───────────────────────────────────────────────────
+    'wpn_knife': 3,
+
+    # ── Binoculars – slot 4 ──────────────────────────────────────────────
+    'wpn_binoc': 4,
+
+    # ── Detectors – slot 6 ───────────────────────────────────────────────
+    'detector_simple': 6, 'detector_advanced': 6,
+    'detector_elite': 6, 'detector_scientific': 6,
+
+    # ── Outfits / armour – slot 7 ────────────────────────────────────────
+    'outfit_stalker_m1': 7, 'outfit_stalker_m2': 7,
+    'outfit_bandit_m1': 7, 'outfit_bandit_m2': 7,
+    'outfit_military_m1': 7, 'outfit_military_m2': 7,
+    'outfit_freedom_m1': 7, 'outfit_freedom_m2': 7,
+    'outfit_duty_m1': 7, 'outfit_duty_m2': 7,
+    'outfit_exo': 7, 'outfit_seva': 7,
+    'outfit_scientist': 7, 'scientific_outfit': 7,
+    'outfit_tracker': 7, 'outfit_novice': 7,
+    'outfit_soldier': 7, 'outfit_merc': 7,
+
+    # ── Helmets – slot 8 ─────────────────────────────────────────────────
+    'helm_respirator': 8, 'helm_hardhat': 8,
+    'helm_combat': 8, 'helm_tactic': 8,
+    'helm_protective': 8, 'helm_hardhat_snag': 8,
+}
+
 # Items whose OXR class inherits from CEatableItemObject (CMedkit, CAntirad, CFoodItem, CBottleItem).
 # OXR's CEatableItem::load() reads an extra u8 (m_iRemainingUses) that vanilla did NOT save.
 # Fix: append remaining_uses=1 (fully charged) to their converted cdata.
@@ -477,18 +564,26 @@ def _fix_spawn_cdata(spawn_data: bytes) -> bytes:
     # Replace vanilla byte[2] (EXTRA u8) with enable_state=stNotDefitnite(2) at byte[0]
     cdata = spawn_data[p_cdata:p_cdata + cdata_sz]
 
-    # Vanilla place u16 is at cdata[0:2]
-    # OXR format: byte[0]=enable_state, bytes[1:3]=place u16, bytes[3:7]=cond, byte[7]=phys
+    # Vanilla place u16 is at cdata[0:2].
+    # SInvItemPlace bitfield: bits 0-3 = type, bits 4-9 = slot_id, bits 10-15 = base_slot_id.
+    # Vanilla always wrote base_slot_id=0.  We reconstruct it from the section's known slot.
+    #
     # Vanilla CoP stored both artefacts AND equipment (helmets, outfits) with type=eItemPlaceBelt (2).
     # OXR separates these: artefacts go to belt, equipment goes to named slots.
-    # Solution: clear the place (set to eItemPlaceUndefined=0) for all belt items so OXR
+    # Solution: clear the place (set to eItemPlaceUndefined=0) for belt items so OXR
     # auto-places each item based on its config (artefacts→belt, helmets→slot, etc.)
-    place_val = struct.unpack_from('<H', cdata, 0)[0]
-    place_type = place_val & 0xF  # bits 0-3
-    if place_type == 2:  # eItemPlaceBelt
-        place_bytes = b'\x00\x00'  # eItemPlaceUndefined → OXR auto-places
+    place_val  = struct.unpack_from('<H', cdata, 0)[0]
+    place_type = place_val & 0xF           # bits 0-3
+    slot_id    = (place_val >> 4) & 0x3F   # bits 4-9
+
+    if place_type == 2:  # eItemPlaceBelt → clear, let OXR auto-place
+        place_bytes = b'\x00\x00'
     else:
-        place_bytes = cdata[:2]
+        # Compute base_slot_id: lookup table first, then fall back to current slot_id
+        # (for slot items slot_id == natural slot; for ruck items slot_id is 0 so table wins).
+        base_slot = _SECTION_BASE_SLOT.get(s_name, slot_id if place_type == 1 else 0)
+        new_place = (place_type & 0xF) | ((slot_id & 0x3F) << 4) | ((base_slot & 0x3F) << 10)
+        place_bytes = struct.pack('<H', new_place)
 
     new_cdata = bytes([2]) + place_bytes + cdata[3:]  # prepend enable_state, remove EXTRA
 
