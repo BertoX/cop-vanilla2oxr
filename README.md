@@ -39,8 +39,6 @@ sudo dnf install lzo
 ### OpenXRay engine patch (required)
 
 The converter alone is not enough: **OpenXRay must be patched** before compiling.
-
-> **Note:** there is an [alpha branch](https://github.com/BertoX/cop-vanilla2oxr/tree/no-engine-patch) that does not require patching or recompiling OpenXRay — it computes slot data directly from the game's `configs.db`. **Needs testing.**
 A ready-to-use `.patch` file is provided in [`engine-patch/`](engine-patch/).
 
 ```bash
@@ -54,6 +52,8 @@ Then recompile OpenXRay normally. The patch is compatible with **Linux · Window
 
 > **Why?** The `base_slot_id` field of the `SInvItemPlace` bitfield is always zero in vanilla saves. Without this patch, OpenXRay cannot find the natural slot for each item and places weapons in the wrong slot. The patch has no effect on native OXR saves.
 > See [`engine-patch/README.md`](engine-patch/README.md) for technical details.
+
+> **Note:** there is an [alpha branch](https://github.com/BertoX/cop-vanilla2oxr/tree/no-engine-patch) that does not require patching or recompiling OpenXRay — it computes slot data directly from the game's `configs.db`. **Needs testing.**
 
 ---
 
