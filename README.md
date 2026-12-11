@@ -109,11 +109,12 @@ The `.scop` format is an LZO1X-compressed binary containing nested X-Ray chunks.
 
 ```
 m_ID(str)
-priority(u32)   ← 2nd position
+priority(u32)        ← 2nd position
 type(u32) · 4×timestamp(u64)
 title(str) · desc(str) · 4×vec<str>
-icon_tex(str) · map_hint(str) · map_loc(str) · map_obj_id(u16)
-state(u32)      ← last position  (InProgress=0, Fail=1, Completed=2)
+icon_rect(16B zeros) · icon_tex(str) · def_location_enabled(u8)
+map_hint(str) · map_loc(str) · map_obj_id(u16)
+state(u32)           ← last position  (InProgress=0, Fail=1, Completed=2)
 ─────────────────────────────────────────
 1 × g_active_task_id string (after the map)
 ```
@@ -133,9 +134,9 @@ title(str) · desc(str)
 article_id(str='')           [new]
 article_key(str='')          [new]
 4×vec<str>
-icon_rect(Frect=16B)         [new]
+icon_rect(16B zeros)
 icon_tex(str)
-def_location_enabled(bool=0) [new]
+def_location_enabled(u8)
 map_hint(str) · map_loc(str) · map_obj_id(u16)
 sub_objectives_count(u32=0)  [new]
 ─────────────────────────────────────────
@@ -154,7 +155,7 @@ sub_objectives_count(u32=0)  [new]
 1. **`.scop` format analysis** — LZO1X decompression, nested X-Ray chunk parsing
 2. **OpenXRay source reading** — `InfoPortion.cpp`, `GameTask.cpp`, `alife_registry_container.cpp`, `GameTaskDefs.h`
 3. **Python simulation of the OXR load sequence** to locate every format offset
-4. **Identification of 5 format differences** between v6 and v7, each tested on a real playthrough
+4. **Identification of 7 format differences** between v6 and v7, each tested on a real playthrough
 5. **Final verification**: converter output is bit-for-bit identical to the validated save
 
 Key discovery: two entire sections (`KnownContacts`, `Encyclopedia`) do not exist in vanilla but are expected by OXR, causing a cascading offset shift across the entire registry.
